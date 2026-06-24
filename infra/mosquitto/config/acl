@@ -1,0 +1,74 @@
+# =============================================================================
+# Mosquitto ACL (Access Control List) - BOXINOW IoT Platform
+# =============================================================================
+# Defines per-topic read/write permissions for MQTT clients
+# Pattern variables:
+#   %c = client ID (used as box_id for ESP32 devices)
+#   %u = username
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Device (ESP32 Box) Permissions
+# -----------------------------------------------------------------------------
+
+# Box devices can only publish telemetry to their own topic
+# Topic format: box/{box_id}/telemetry
+pattern write box/%c/telemetry
+
+# Box devices can read their own route/command topic
+# Topic format: box/{box_id}/route
+pattern read box/%c/route
+
+# Box devices can publish status updates
+# Topic format: box/{box_id}/status
+pattern write box/%c/status
+
+# Box devices can read OTA (Over-The-Air) update notifications
+# Topic format: box/{box_id}/ota
+pattern read box/%c/ota
+
+# Box devices can read their configuration
+# Topic format: box/{box_id}/config
+pattern read box/%c/config
+
+# -----------------------------------------------------------------------------
+# Ingestion Service Permissions
+# -----------------------------------------------------------------------------
+
+# Ingestion service account - reads all device telemetry for processing
+user ingestion-service
+topic read box/+/telemetry
+topic read box/+/status
+topic write box/+/config
+
+# -----------------------------------------------------------------------------
+# Dashboard (Frontend) Permissions
+# -----------------------------------------------------------------------------
+
+# Dashboard account - reads telemetry and status, writes route commands
+user dashboard
+topic read box/+/telemetry
+topic read box/+/status
+topic write box/+/route
+topic write box/+/config
+
+# -----------------------------------------------------------------------------
+# OTA Service Permissions
+# -----------------------------------------------------------------------------
+
+# OTA update service - pushes firmware updates to devices
+user ota-service
+topic write box/+/ota
+topic read box/+/status
+
+# -----------------------------------------------------------------------------
+# Admin Permissions (for monitoring/debugging)
+# -----------------------------------------------------------------------------
+
+user admin
+topic read $SYS/#
+topic read box/+/telemetry
+topic read box/+/status
+topic write box/+/route
+topic write box/+/config
+topic write box/+/ota

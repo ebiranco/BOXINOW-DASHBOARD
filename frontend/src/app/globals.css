@@ -1,0 +1,167 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* DESIGN.md: Default to dark mode - command center UI */
+    --background: 210 45% 8%;      /* #07111F */
+    --foreground: 210 40% 98%;     /* white */
+
+    --card: 213 50% 12%;           /* #132238 */
+    --card-foreground: 210 40% 98%;
+
+    --popover: 213 50% 12%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 194 100% 50%;       /* #00D4FF */
+    --primary-foreground: 210 45% 8%;
+
+    --secondary: 158 100% 50%;     /* #00FFA3 */
+    --secondary-foreground: 210 45% 8%;
+
+    --muted: 215 40% 15%;          /* #0D1B2A */
+    --muted-foreground: 215 20% 55%;
+
+    --accent: 215 40% 15%;
+    --accent-foreground: 194 100% 50%;
+
+    --destructive: 0 85% 60%;      /* #FF4D4D */
+    --destructive-foreground: 210 40% 98%;
+
+    --success: 155 100% 50%;       /* #00FF84 */
+    --warning: 43 100% 50%;        /* #FFB800 */
+
+    --border: 215 40% 20%;
+    --input: 215 40% 18%;
+    --ring: 194 100% 50%;
+
+    --radius: 0.75rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 212, 255, 0.3) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(0, 212, 255, 0.4), rgba(0, 255, 163, 0.4));
+    border-radius: 3px;
+  }
+
+  /* Glassmorphism utility per DESIGN.md */
+  .glass {
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    background: rgba(13, 27, 42, 0.7);
+    border: 1px solid rgba(0, 212, 255, 0.1);
+  }
+
+  .glass-card {
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    background: rgba(19, 34, 56, 0.8);
+    border: 1px solid rgba(0, 212, 255, 0.08);
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Neon glow utilities per DESIGN.md */
+  .glow-primary {
+    box-shadow: 0 0 15px rgba(0, 212, 255, 0.3), inset 0 0 15px rgba(0, 212, 255, 0.05);
+  }
+
+  .glow-secondary {
+    box-shadow: 0 0 15px rgba(0, 255, 163, 0.3), inset 0 0 15px rgba(0, 255, 163, 0.05);
+  }
+
+  .glow-danger {
+    box-shadow: 0 0 15px rgba(255, 77, 77, 0.3), inset 0 0 15px rgba(255, 77, 77, 0.05);
+  }
+
+  .glow-warning {
+    box-shadow: 0 0 15px rgba(255, 184, 0, 0.3), inset 0 0 15px rgba(255, 184, 0, 0.05);
+  }
+
+  /* Text gradient per DESIGN.md */
+  .text-gradient {
+    background: linear-gradient(135deg, #00D4FF 0%, #00FFA3 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .text-gradient-warm {
+    background: linear-gradient(135deg, #FFB800 0%, #FF4D4D 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Command center scan line effect */
+  .scan-line::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.4), transparent);
+    animation: scan-line 4s linear infinite;
+    pointer-events: none;
+  }
+
+  /* Status pulse indicator */
+  .status-pulse {
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+}
+
+/* MapLibre popup styling */
+.maplibregl-popup-content {
+  @apply rounded-lg p-0 m-0;
+  background: #132238;
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  color: white;
+}
+
+.maplibregl-popup-close-button {
+  @apply text-gray-400 hover:text-boxinow-primary text-lg;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: #132238;
+}
+
+/* Custom selection color */
+::selection {
+  background: rgba(0, 212, 255, 0.3);
+  color: white;
+}
+
+/* Focus ring styling */
+:focus-visible {
+  outline: 2px solid rgba(0, 212, 255, 0.5);
+  outline-offset: 2px;
+}
+
+/* Smooth transitions for all interactive elements */
+button, a, input, select, textarea {
+  transition: all 0.2s ease;
+}

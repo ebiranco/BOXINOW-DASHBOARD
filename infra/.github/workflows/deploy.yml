@@ -1,0 +1,192 @@
+# =============================================================================
+# BOXINOW CI/CD Pipeline - Deploy Workflow
+# =============================================================================
+# Triggers on push to main branch
+# Jobs: Lint & Test, Supabase Migration, Frontend Deploy, Firmware (optional)
+# =============================================================================
+
+name: Deploy BOXINOW
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: "18"
+  SUPABASE_CLI_VERSION: "1.112.0"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job 1: Lint & Type Check
+  # ---------------------------------------------------------------------------
+  lint-and-test:
+    name: Lint & Type Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/ingestion/package-lock.json
+
+      - name: Install dependencies (frontend)
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Install dependencies (ingestion)
+        working-directory: apps/ingestion
+        run: npm ci
+
+      - name: Run ESLint (frontend)
+        working-directory: apps/web
+        run: npm run lint
+
+      - name: Run TypeScript check (frontend)
+        working-directory: apps/web
+        run: npm run typecheck
+
+      - name: Run ESLint (ingestion)
+        working-directory: apps/ingestion
+        run: npm run lint
+
+      - name: Run TypeScript check (ingestion)
+        working-directory: apps/ingestion
+        run: npm run typecheck
+
+      - name: Run tests (frontend)
+        working-directory: apps/web
+        run: npm test -- --passWithNoTests
+
+      - name: Run tests (ingestion)
+        working-directory: apps/ingestion
+        run: npm test -- --passWithNoTests
+
+  # ---------------------------------------------------------------------------
+  # Job 2: Deploy Supabase Migrations
+  # ---------------------------------------------------------------------------
+  deploy-supabase:
+    name: Deploy Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: lint-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Link to Supabase project
+        run: supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+      - name: Run database migrations
+        run: supabase db push
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+      - name: Verify migrations
+        run: supabase migration list
+
+  # ---------------------------------------------------------------------------
+  # Job 3: Deploy Frontend to Vercel
+  # ---------------------------------------------------------------------------
+  deploy-frontend:
+    name: Deploy Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: lint-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+
+      - name: Pull Vercel environment
+        working-directory: apps/web
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      - name: Build frontend
+        working-directory: apps/web
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_MAPTILER_KEY: ${{ secrets.NEXT_PUBLIC_MAPTILER_KEY }}
+
+      - name: Deploy to Vercel
+        working-directory: apps/web
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+  # ---------------------------------------------------------------------------
+  # Job 4: Build Firmware (Manual Trigger Only)
+  # ---------------------------------------------------------------------------
+  build-firmware:
+    name: Build Firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: lint-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    continue-on-error: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio
+
+      - name: Build Box Firmware (ESP32-S3)
+        working-directory: firmware/box
+        run: pio run -e production
+
+      - name: Build Helmet Firmware (ESP32)
+        working-directory: firmware/helmet
+        run: pio run -e production
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-binaries
+          path: |
+            firmware/box/.pio/build/production/firmware.bin
+            firmware/helmet/.pio/build/production/firmware.bin
+          retention-days: 30
